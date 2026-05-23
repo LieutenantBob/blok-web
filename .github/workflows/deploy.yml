@@ -1,0 +1,43 @@
+name: Deploy to Cloudflare Pages
+
+# Auto-deploys the Vite build to Cloudflare Pages on every push to main.
+# Manual runs are also available via the Actions tab → "Run workflow".
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Cloudflare Pages deployments need write permission to create a deployment.
+permissions:
+  contents: read
+  deployments: write
+
+# Only one deploy at a time. New pushes supersede in-flight runs.
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Project name matches wrangler.toml. --branch=main publishes to the
+          # production environment (anything else creates a preview).
+          command: pages deploy ./dist --project-name=blok-web --branch=main
